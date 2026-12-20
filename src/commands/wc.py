@@ -68,7 +68,7 @@ def count_file(file_path):
         
     Returns:
         dict: A dictionary with the following keys:
-            'lines': Number of lines
+            'lines': Number of newline characters
             'words': Number of words
             'chars': Number of characters
             'bytes': Number of bytes
@@ -89,7 +89,7 @@ def count_file(file_path):
         
         # Read the file line by line
         for line in file_obj:
-            lines += 1
+            lines += line.count('\n')
             chars += len(line)
             words += len(line.split())
             max_line_length = max(max_line_length, len(line.rstrip('\n')))
@@ -241,4 +241,4 @@ def main(args):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:])) 
+    sys.exit(main(sys.argv[1:]))

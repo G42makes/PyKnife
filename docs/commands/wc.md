@@ -63,4 +63,8 @@ The wc command returns:
 
 This implementation aims to be compatible with the GNU version of `wc`.
 
-The difference between the byte count (`-c`) and character count (`-m`) is relevant only for files containing multi-byte characters (like UTF-8). For ASCII files, these counts will be identical. 
+The line count is the number of newline characters. Text at the end of a file
+or standard input without a final newline does not add to the line count,
+but it still contributes to the word, character, and byte counts.
+
+The difference between the byte count (`-c`) and character count (`-m`) is relevant only for files containing multi-byte characters (like UTF-8). For ASCII files, these counts will be identical.

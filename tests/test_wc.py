@@ -119,6 +119,49 @@ class TestWc(unittest.TestCase):
         word_count = int(output.split()[0])
         self.assertEqual(word_count, self.expected_words)
 
+    def test_lines_option_does_not_count_unterminated_file_line(self):
+        """Count newline characters rather than an incomplete final line."""
+        cases = [("", 0), ("last line", 0),
+                 ("first\nlast", 1), ("first\nlast\n", 2)]
+        for content, expected in cases:
+            with self.subTest(content=content):
+                path = self.create_temp_file("unterminated.txt", content)
+                sys.stdout.seek(0)
+                sys.stdout.truncate(0)
+                self.assertEqual(wc.main(["-l", path]), 0)
+                self.assertEqual(int(sys.stdout.getvalue().split()[0]), expected)
+
+    def test_lines_option_does_not_count_unterminated_stdin_line(self):
+        """Apply newline counting to implicit and explicit standard input."""
+        original_stdin = sys.stdin
+        self.addCleanup(setattr, sys, "stdin", original_stdin)
+        cases = [("", 0), ("last line", 0),
+                 ("first\nlast", 1), ("first\nlast\n", 2)]
+        for args in [["-l"], ["-l", "-"]]:
+            for content, expected in cases:
+                with self.subTest(args=args, content=content):
+                    sys.stdin = StringIO(content)
+                    sys.stdout.seek(0)
+                    sys.stdout.truncate(0)
+                    self.assertEqual(wc.main(args), 0)
+                    self.assertEqual(int(sys.stdout.getvalue()), expected)
+
+    def test_unterminated_line_keeps_default_word_and_byte_counts(self):
+        """An incomplete line still contributes words and bytes."""
+        path = self.create_temp_file("unterminated.txt", "last line")
+        self.assertEqual(wc.main([path]), 0)
+        self.assertEqual(list(map(int, sys.stdout.getvalue().split()[:3])),
+                         [0, 2, 9])
+
+    def test_line_totals_exclude_unterminated_file_lines(self):
+        """Sum newline counts correctly across multiple files."""
+        first = self.create_temp_file("first.txt", "first\nlast")
+        second = self.create_temp_file("second.txt", "last line")
+        self.assertEqual(wc.main(["-l", first, second]), 0)
+        lines = sys.stdout.getvalue().splitlines()
+        self.assertEqual([int(line.split()[0]) for line in lines], [1, 0, 1])
+        self.assertTrue(lines[-1].endswith(" total"))
+
     def test_bytes_option(self):
         """Test wc with -c option to count bytes only."""
         wc.main(["-c", self.known_file])
@@ -275,6 +318,19 @@ class ReferenceWcTests(unittest.TestCase):
             f"Count mismatch:\nPyKnife: {repr(result['pyknife_output'])}\n"
             f"System: {repr(result['system_output'])}"
         )
+
+    def test_reference_unterminated_line(self):
+        """Compare newline counts for files without a final newline."""
+        for content in ["last line", "first\nlast"]:
+            with self.subTest(content=content):
+                path = self.create_temp_file("unterminated.txt", content)
+                result = compare_with_system("wc", ["-l", path], wc.main)
+                if not result['system_available']:
+                    self.skipTest(result['error'])
+                self.assertEqual(
+                    int(result['pyknife_output'].split()[0]),
+                    int(result['system_output'].split()[0])
+                )
     
     def test_reference_count_words(self):
         """Compare wc -w with system command."""
@@ -326,4 +382,4 @@ class ReferenceWcTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main() 
+    unittest.main()
